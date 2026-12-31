@@ -1,0 +1,13 @@
+{
+  "message_id": "demo-paperkite-receipt-20261231",
+  "inbox_id": "trial-dossier@agentmail.to",
+  "thread_id": "demo-paperkite-trial",
+  "timestamp": "2026-12-31T08:05:00.000Z",
+  "created_at": "2026-12-31T08:05:04.000Z",
+  "from": "Paperkite <billing@paperkite.example>",
+  "to": ["trial-dossier@agentmail.to"],
+  "subject": "Your Paperkite receipt",
+  "text": "Hi there,\n\nThank you for your payment. You have been charged $18.00 for Paperkite Monthly. Amount charged: $18.00. Payment method: Visa ending in 4242.\n\nThis payment covers the billing period from 31 December 2026 to 30 January 2027. Your subscription will renew on 31 January 2027.\n\nTo manage or cancel your subscription, sign in to Paperkite and open Settings, then Billing.\n\n— The Paperkite team",
+  "html": "<p>Hi there,</p><p>Thank you for your payment. You have been charged <strong>$18.00</strong> for Paperkite Monthly. Amount charged: <strong>$18.00</strong>. Payment method: Visa ending in 4242.</p><p>This payment covers the billing period from 31 December 2026 to 30 January 2027. Your subscription will renew on 31 January 2027.</p><p>To manage or cancel your subscription, sign in to Paperkite and open Settings, then Billing.</p><p>— The Paperkite team</p>",
+  "labels": ["inbox"]
+}

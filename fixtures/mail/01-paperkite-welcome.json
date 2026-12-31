@@ -1,0 +1,13 @@
+{
+  "message_id": "demo-paperkite-welcome-20261217",
+  "inbox_id": "trial-dossier@agentmail.to",
+  "thread_id": "demo-paperkite-trial",
+  "timestamp": "2026-12-17T10:24:00.000Z",
+  "created_at": "2026-12-17T10:24:02.000Z",
+  "from": "Paperkite <hello@paperkite.example>",
+  "to": ["trial-dossier@agentmail.to"],
+  "subject": "Welcome to Paperkite — your free trial has started",
+  "text": "Hi there,\n\nThank you for starting a 14-day free trial of Paperkite. Your trial runs from today until 31 December 2026, and you will not be charged during the trial.\n\nCancelling before the trial ends takes less than a minute: open your account settings and select Cancel plan. You can cancel at any time before the trial ends and you will not be charged.\n\nIf you decide to stay, Paperkite Monthly renews at $18.00 per month after the trial. There is no commitment and no notice period — you can change or cancel your plan whenever you like.\n\n— The Paperkite team",
+  "html": "<p>Hi there,</p><p>Thank you for starting a <strong>14-day free trial</strong> of Paperkite. Your trial runs from today until <strong>31 December 2026</strong>, and you will not be charged during the trial.</p><p>Cancelling before the trial ends takes less than a minute: open your account settings and select Cancel plan. You can cancel at any time before the trial ends and you will not be charged.</p><p>If you decide to stay, Paperkite Monthly renews at <strong>$18.00 per month</strong> after the trial. There is no commitment and no notice period — you can change or cancel your plan whenever you like.</p><p><a href=\"{{PUBLIC_URL}}/demo/paperkite/\">Manage or cancel your Paperkite plan</a></p><p>— The Paperkite team</p>",
+  "labels": ["inbox"]
+}
