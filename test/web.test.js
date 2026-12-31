@@ -109,6 +109,10 @@ test('actions need the key; a walkthrough runs through the API and yields a doss
   assert.match(caseHtml, /Followed the link/);
   assert.match(caseHtml, /All \d+ recorded files match their SHA-256 digests\./);
 
+  const systemHtml = await (await fetch(`${app.url}/system`)).text();
+  assert.match(systemHtml, /files match their recorded SHA-256 digests\./);
+  assert.doesNotMatch(systemHtml, /integrity is-bad/);
+
   const dossierHtml = await (await fetch(`${app.url}/cases/TD-0001/dossier`)).text();
   assert.match(dossierHtml, /Trial Dossier · Evidence record/);
   assert.match(dossierHtml, /Terms stated at sign-up/);

@@ -130,5 +130,6 @@ export function verifyAllEvidence(ctx) {
     else if (integrity.state === 'changed') { summary.changed += 1; summary.problems.push({ id: row.id, case_id: row.case_id, filename: row.filename, state: 'changed' }); }
     else { summary.missing += 1; summary.problems.push({ id: row.id, case_id: row.case_id, filename: row.filename, state: 'missing' }); }
   }
+  summary.ok = summary.changed === 0 && summary.missing === 0;
   return summary;
 }
