@@ -23,6 +23,24 @@
     const syncButton = event.target.closest('[data-run-sync]');
     if (syncButton) {
       syncMailbox(syncButton);
+      return;
+    }
+    const archiveButton = event.target.closest('[data-run-archive]');
+    if (archiveButton) {
+      runPartnerAction(archiveButton, 'archive', 'Archiving to Box…');
+      return;
+    }
+    const memoryButton = event.target.closest('[data-run-memory]');
+    if (memoryButton) {
+      runPartnerAction(memoryButton, 'memory', 'Adding to the memory…');
+    }
+  });
+
+  document.addEventListener('submit', (event) => {
+    const form = event.target.closest('[data-statement-form]');
+    if (form) {
+      event.preventDefault();
+      submitStatement(form);
     }
   });
 
@@ -149,6 +167,78 @@
       button.removeAttribute('disabled');
       button.textContent = original;
       showInlineMessage(error.message || 'The mailbox check could not be started.');
+    }
+  }
+
+  async function runPartnerAction(button, action, busyLabel) {
+    const caseId = button.getAttribute(`data-run-${action}`);
+    if (!caseId) return;
+    const original = button.textContent;
+    button.classList.add('is-busy');
+    button.setAttribute('disabled', '');
+    button.textContent = busyLabel;
+    try {
+      const result = await postJson(`/api/cases/${encodeURIComponent(caseId)}/${action}`);
+      if (result && result.ok === false) throw new Error(result.message || 'The action did not complete.');
+      window.location.reload();
+    } catch (error) {
+      button.classList.remove('is-busy');
+      button.removeAttribute('disabled');
+      button.textContent = original;
+      showInlineMessage(error.message || 'The action could not be completed.');
+    }
+  }
+
+  function readFileAsBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result || '');
+        const comma = result.indexOf(',');
+        resolve(comma >= 0 ? result.slice(comma + 1) : result);
+      };
+      reader.onerror = () => reject(new Error('The file could not be read.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function submitStatement(form) {
+    const caseId = form.getAttribute('data-case-id');
+    const input = form.querySelector('input[type="file"]');
+    const status = form.querySelector('[data-statement-status]');
+    const button = form.querySelector('button[type="submit"]');
+    const file = input && input.files && input.files[0];
+    if (!file) {
+      if (status) status.textContent = 'Choose an audio file first.';
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      if (status) status.textContent = 'The file is larger than 20 MB.';
+      return;
+    }
+    if (status) status.textContent = 'Uploading and transcribing with Deepgram…';
+    if (button) button.setAttribute('disabled', '');
+    try {
+      const audioBase64 = await readFileAsBase64(file);
+      const response = await fetch(`/api/cases/${encodeURIComponent(caseId)}/statements`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify({ audioBase64, mime: file.type || 'audio/webm' }),
+      });
+      let data = null;
+      try {
+        data = await response.json();
+      } catch {
+        data = null;
+      }
+      if (!response.ok || !data || data.ok === false) {
+        throw new Error((data && data.message) || `The transcription request failed with HTTP ${response.status}.`);
+      }
+      window.location.reload();
+    } catch (error) {
+      if (status) status.textContent = error.message || 'The voice note could not be added.';
+      if (button) button.removeAttribute('disabled');
     }
   }
 

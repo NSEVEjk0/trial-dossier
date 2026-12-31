@@ -3,6 +3,7 @@ import { nowIso } from '../util.js';
 import { syncMailbox } from './sync.js';
 import { runPendingCaptures } from '../capture/service.js';
 import { generateDossierPdf } from '../dossier/pdf.js';
+import { runAfterCapturePartners } from '../partners/hooks.js';
 
 /**
  * One scheduled run of the agent: read new mail, update the ledger and
@@ -19,15 +20,21 @@ export async function runTick(ctx, { now = new Date(), baseUrl = null, log = () 
   if (sync.ok !== false) {
     const captures = await runPendingCaptures(ctx, { now, log });
     result.captures = captures.map((item) => ({ caseId: item.caseId, ok: item.ok, outcome: item.outcome || null }));
-    if (baseUrl) {
-      for (const capture of captures) {
-        if (!capture.ok || !capture.caseId) continue;
+    result.partners = {};
+    for (const capture of captures) {
+      if (!capture.ok || !capture.caseId) continue;
+      if (baseUrl) {
         try {
           await generateDossierPdf(ctx, capture.caseId, { baseUrl });
           result.pdfs.push(capture.caseId);
         } catch (error) {
           log(`[tick] dossier PDF not built for ${capture.caseId}: ${error.message}`);
         }
+      }
+      try {
+        result.partners[capture.caseId] = await runAfterCapturePartners(ctx, capture.caseId, { now, baseUrl, log });
+      } catch (error) {
+        log(`[tick] partner steps failed for ${capture.caseId}: ${error.message}`);
       }
     }
   }

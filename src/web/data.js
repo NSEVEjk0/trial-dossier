@@ -4,6 +4,7 @@ import { calendarDayDiff } from '../util.js';
 import { kvGet } from '../db.js';
 import { mailboxStatus } from '../domain/sync.js';
 import { verifyAllEvidence } from '../dossier/model.js';
+import { partnerStatus } from '../partners/hooks.js';
 
 export function overviewData(ctx, now = new Date()) {
   const { db } = ctx;
@@ -81,5 +82,6 @@ export function systemData(ctx) {
     captureEnabled: config.capture.enabled !== false,
     lastTickAt: kvGet(db, 'system:last_tick_at') || null,
     lastTickResult: kvGet(db, 'system:last_tick_result') || null,
+    partners: partnerStatus(config),
   };
 }

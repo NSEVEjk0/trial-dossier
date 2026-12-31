@@ -23,8 +23,13 @@ export function renderDossierDocument(ctx, model, { generatedAt }) {
   const manifestEvidence = model.evidence.filter((row) => row.kind !== 'dossier_pdf');
   const manifestIntegrity = summarizeIntegrity(manifestEvidence);
 
+  // Sections 01 and 02 are written below; the remaining sections take the
+  // next number in the order they are built.
+  let sectionCounter = 2;
+  const sectionNo = () => String((sectionCounter += 1)).padStart(2, '0');
+
   const messagesSection = html`
-    <h2 class="dossier-h"><span class="dossier-num">03</span>Messages in the record</h2>
+    <h2 class="dossier-h"><span class="dossier-num">${sectionNo()}</span>Messages in the record</h2>
     ${model.documents.length === 0
       ? html`<p>No messages are linked to this case.</p>`
       : html`<p>The following messages are linked to this case. Quoted sentences are reproduced as they appear in the message text.</p>
@@ -46,7 +51,7 @@ export function renderDossierDocument(ctx, model, { generatedAt }) {
   `;
 
   const termsSection = html`
-    <h2 class="dossier-h"><span class="dossier-num">04</span>Terms stated at sign-up</h2>
+    <h2 class="dossier-h"><span class="dossier-num">${sectionNo()}</span>Terms stated at sign-up</h2>
     ${model.promises.length
       ? html`<p>These sentences are taken from the sign-up message${model.signupDoc ? ` dated ${formatDate(model.signupDoc.sent_at)}` : ''} and are reproduced as written.</p>
           ${model.promises.map((item) => html`<blockquote class="dossier-quote">“${item.text}”</blockquote>`)}
@@ -55,7 +60,7 @@ export function renderDossierDocument(ctx, model, { generatedAt }) {
   `;
 
   const walkthroughSection = html`
-    <h2 class="dossier-h"><span class="dossier-num">05</span>The public cancellation path${recorded ? ` on ${formatDate(c.capture_finished_at)}` : ''}</h2>
+    <h2 class="dossier-h"><span class="dossier-num">${sectionNo()}</span>The public cancellation path${recorded ? ` on ${formatDate(c.capture_finished_at)}` : ''}</h2>
     ${recorded && model.steps.length
       ? html`<p>The walkthrough opened <span class="mono">${c.target_url}</span>${c.target_source ? ` (${c.target_source})` : ''} in a fresh browser profile with no account, and followed public links that relate to cancellation. The pages are listed in the order they were recorded. All times are UTC.</p>
           <ol class="dossier-steps">
@@ -76,15 +81,26 @@ export function renderDossierDocument(ctx, model, { generatedAt }) {
       : html`<p>No public walkthrough is recorded for this case.</p>`}
   `;
 
+  const statements = model.statements || [];
+  const statementsSection = statements.length
+    ? html`
+      <h2 class="dossier-h"><span class="dossier-num">${sectionNo()}</span>Statements from the account holder</h2>
+      <p>${statements.length === 1 ? 'One voice note has been added to this record.' : `${statements.length} voice notes have been added to this record.`} Each note was transcribed by the service named below, and the audio file is listed in the evidence manifest with its own digest.</p>
+      ${statements.map((statement) => html`
+        <blockquote class="dossier-quote">“${statement.transcript}”</blockquote>
+        <p class="dossier-quote-source">${statement.source === 'tts-demo' ? 'Demonstration voice note (synthesised and transcribed with Deepgram)' : 'Voice note supplied by the account holder'} · recorded ${formatDateTime(statement.created_at)}${statement.model ? ` · model ${statement.model}` : ''}${typeof statement.confidence === 'number' ? ` · confidence ${Math.round(statement.confidence * 100)}%` : ''}${statement.filename ? ` · audio file ${statement.filename}` : ''}</p>`)}
+    `
+    : '';
+
   const recordingSection = model.recording
     ? html`
-      <h2 class="dossier-h"><span class="dossier-num">06</span>Screen recording</h2>
+      <h2 class="dossier-h"><span class="dossier-num">${sectionNo()}</span>Screen recording</h2>
       <p>A screen recording of the walkthrough was saved with the case as <span class="mono">${model.recording.filename}</span> (${formatBytes(model.recording.bytes)}, SHA-256 <span class="mono hash-full">${model.recording.sha256}</span>). It is stored in the evidence set and is not embedded in this document.</p>
     `
     : '';
 
   const methodSection = html`
-    <h2 class="dossier-h"><span class="dossier-num">${model.recording ? '07' : '06'}</span>Method and integrity</h2>
+    <h2 class="dossier-h"><span class="dossier-num">${sectionNo()}</span>Method and integrity</h2>
     <p>The walkthrough ran in ${env?.browser || 'Chromium'} under Playwright with a viewport of ${env?.viewport ? `${env.viewport.width} × ${env.viewport.height}` : '1360 × 900'} pixels and the timezone set to UTC. The browser profile was empty: no cookies, no saved passwords and no signed-in sessions. Only links were followed; no form was submitted and no cancellation control was activated.</p>
     <table class="dtable">
       <thead><tr><th>Record fact</th><th>Value</th></tr></thead>
@@ -101,11 +117,12 @@ export function renderDossierDocument(ctx, model, { generatedAt }) {
     <p>Every file in the evidence set was hashed with SHA-256 at the moment it was written. The manifest that follows lists each file with its size, capture time and digest. ${integritySummaryText(manifestIntegrity)} The digests were recalculated when this dossier was generated on ${formatDateTime(generatedAt)}.</p>
   `;
 
+  const archivedCount = model.archive?.files?.filter((file) => file.state === 'uploaded').length || 0;
   const manifestSection = html`
-    <h2 class="dossier-h"><span class="dossier-num">${model.recording ? '08' : '07'}</span>Evidence manifest</h2>
+    <h2 class="dossier-h"><span class="dossier-num">${sectionNo()}</span>Evidence manifest</h2>
     ${manifestEvidence.length === 0
       ? html`<p>No evidence files are recorded for this case.</p>`
-      : html`<p>The dossier document itself is generated from this record; its file is listed with the case’s other files. The manifest below covers the files written by the walkthrough.</p>
+      : html`<p>The dossier document itself is generated from this record; its file is listed with the case’s other files. The manifest below covers the files written by the walkthrough and any voice notes added to the case.</p>
           <table class="dtable">
           <thead><tr><th>File</th><th>Kind</th><th>Recorded (UTC)</th><th>SHA-256</th></tr></thead>
           <tbody>
@@ -117,15 +134,18 @@ export function renderDossierDocument(ctx, model, { generatedAt }) {
             </tr>`)}
           </tbody>
         </table>`}
+    ${model.archive?.status === 'archived'
+      ? html`<p>A copy of ${archivedCount} ${archivedCount === 1 ? 'file was' : 'files were'} archived to Box on ${formatDateTime(model.archive.archived_at)} in the folder “${model.archive.folder_path}”.</p>`
+      : ''}
   `;
 
   const limitsSection = html`
-    <h2 class="dossier-h"><span class="dossier-num">${model.recording ? '09' : '08'}</span>Limits of this record</h2>
+    <h2 class="dossier-h"><span class="dossier-num">${sectionNo()}</span>Limits of this record</h2>
     <ul>${LIMITS.map((item) => html`<li>${item}</li>`)}</ul>
   `;
 
   const optionsSection = html`
-    <h2 class="dossier-h"><span class="dossier-num">${model.recording ? '10' : '09'}</span>Options for the account holder</h2>
+    <h2 class="dossier-h"><span class="dossier-num">${sectionNo()}</span>Options for the account holder</h2>
     <ol>${nextSteps(model).map((step) => html`<li>${step}</li>`)}</ol>
   `;
 
@@ -184,6 +204,7 @@ export function renderDossierDocument(ctx, model, { generatedAt }) {
     <section class="dossier-section">${messagesSection}</section>
     <section class="dossier-section">${termsSection}</section>
     <section class="dossier-section">${walkthroughSection}</section>
+    ${statementsSection ? `<section class="dossier-section">${statementsSection}</section>` : ''}
     ${recordingSection ? `<section class="dossier-section">${recordingSection}</section>` : ''}
     <section class="dossier-section">${methodSection}</section>
     <section class="dossier-section">${manifestSection}</section>

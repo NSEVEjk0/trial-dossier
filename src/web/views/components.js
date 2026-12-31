@@ -21,6 +21,7 @@ const ICON_PATHS = {
   inbox: '<path d="M2.5 9.2l1.7-5h7.6l1.7 5v3.6h-11z"/><path d="M2.5 9.2h3.4l.7 1.6h2.8l.7-1.6h3.4"/>',
   shield: '<path d="M8 2.2l4.6 1.8v3.7c0 2.7-1.8 4.8-4.6 6-2.8-1.2-4.6-3.3-4.6-6V4z"/><path d="M5.7 8.1l1.7 1.7 3-3.1"/>',
   document: '<path d="M4 2.5h6l2.2 2.2v8.8H4z"/><path d="M6.2 6.6h4.6M6.2 8.9h4.6M6.2 11.1h2.8"/>',
+  archive: '<path d="M2.5 4.4h11v2.2h-11zM3.7 6.6v6.4h8.6V6.6M6.3 9.1h3.4"/>',
 };
 
 export function icon(name, extraClass = '') {
@@ -105,6 +106,7 @@ export function evidenceKindLabel(kind) {
     recording: 'Recording',
     manifest: 'Manifest',
     dossier_pdf: 'Dossier PDF',
+    statement_audio: 'Voice note',
   })[kind] || kind;
 }
 

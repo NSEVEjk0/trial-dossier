@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
 import { loadConfig } from './config.js';
 import { openDb } from './db.js';
 import { resolveActionKey } from './web/auth.js';
@@ -8,6 +9,10 @@ import { performCapture, runPendingCaptures } from './capture/service.js';
 import { generateDossierPdf } from './dossier/pdf.js';
 import { verifyAllEvidence } from './dossier/model.js';
 import { loadDemo } from './domain/demo.js';
+import { archiveCaseToBox } from './partners/box.js';
+import { indexCaseInMemory, findRelatedInMemory } from './partners/pinecone.js';
+import { addVoiceStatement, createDemoVoiceStatement } from './partners/deepgram.js';
+import { runAfterCapturePartners, partnerStatus } from './partners/hooks.js';
 
 const USAGE = `Trial Dossier command line
 
@@ -15,6 +20,10 @@ const USAGE = `Trial Dossier command line
   node src/cli.js sync             Read new mail and update the ledger only
   node src/cli.js capture <case>   Run a walkthrough for a case (id or reference like TD-0001)
   node src/cli.js dossier <case>   Build the PDF dossier for a case
+  node src/cli.js archive <case>   Archive the evidence set of a case to Box
+  node src/cli.js memory <case>    Add a case to Pinecone memory and list related records
+  node src/cli.js voice-note <case> --say "text" | --file <path> [--mime <type>] [--transcript "text"]
+  node src/cli.js partners         Show which partner connectors are configured
   node src/cli.js load-demo        Load the demonstration messages and create the demonstration case
   node src/cli.js verify           Check every recorded file against its SHA-256 digest
   node src/cli.js key              Print the action key for this deployment
@@ -23,6 +32,14 @@ const USAGE = `Trial Dossier command line
 Options:
   --public-url <url>               Base URL used by load-demo (defaults to PUBLIC_URL)
 `;
+
+function guessAudioMime(file) {
+  const extension = String(file).toLowerCase().split('.').pop();
+  return ({
+    wav: 'audio/wav', webm: 'audio/webm', mp3: 'audio/mpeg', ogg: 'audio/ogg',
+    m4a: 'audio/mp4', mp4: 'audio/mp4', flac: 'audio/flac', aac: 'audio/aac',
+  })[extension] || 'application/octet-stream';
+}
 
 const config = loadConfig();
 const db = openDb(config.dataDir);
@@ -84,9 +101,81 @@ try {
         } catch (error) {
           result.dossier = { error: `The dossier PDF was not built: ${error.message}` };
         }
+        try {
+          result.partners = await runAfterCapturePartners(ctx, caseRow.id, { baseUrl, log });
+        } catch (error) {
+          result.partners = { error: String(error?.message || error) };
+        }
       }
       console.log(JSON.stringify(result, null, 2));
       if (!result.ok) process.exitCode = 1;
+      break;
+    }
+
+    case 'archive': {
+      const caseRow = findCase(args[0]);
+      if (!caseRow) {
+        console.error('Usage: node src/cli.js archive <case id or reference>');
+        process.exitCode = 1;
+        break;
+      }
+      const result = await archiveCaseToBox(ctx, caseRow.id, { baseUrl, log });
+      console.log(JSON.stringify(result, null, 2));
+      if (!result.ok) process.exitCode = 1;
+      break;
+    }
+
+    case 'memory': {
+      const caseRow = findCase(args[0]);
+      if (!caseRow) {
+        console.error('Usage: node src/cli.js memory <case id or reference>');
+        process.exitCode = 1;
+        break;
+      }
+      const indexed = await indexCaseInMemory(ctx, caseRow.id, { log });
+      const related = indexed.ok ? await findRelatedInMemory(ctx, caseRow.id, { log }) : null;
+      console.log(JSON.stringify({ indexed, related }, null, 2));
+      if (!indexed.ok) process.exitCode = 1;
+      break;
+    }
+
+    case 'voice-note': {
+      const caseRow = findCase(args[0]);
+      if (!caseRow) {
+        console.error('Usage: node src/cli.js voice-note <case> --say "text" | --file <path> [--mime <type>] [--transcript "text"]');
+        process.exitCode = 1;
+        break;
+      }
+      const say = optionValue(args, '--say');
+      const file = optionValue(args, '--file');
+      const mime = optionValue(args, '--mime');
+      const transcript = optionValue(args, '--transcript');
+      let result;
+      if (say) {
+        result = await createDemoVoiceStatement(ctx, caseRow.id, { text: say });
+      } else if (file) {
+        try {
+          const audio = fs.readFileSync(file);
+          result = await addVoiceStatement(ctx, caseRow.id, {
+            audio, mime: mime || guessAudioMime(file), transcript: transcript || null, source: 'upload',
+          });
+        } catch (error) {
+          result = { ok: false, error: 'file_error', message: String(error?.message || error) };
+        }
+      } else {
+        console.error('Provide --say "text" for a synthesised demonstration note, or --file <path> for a recording.');
+        process.exitCode = 1;
+        break;
+      }
+      console.log(JSON.stringify(result, null, 2));
+      if (!result.ok) process.exitCode = 1;
+      break;
+    }
+
+    case 'partners': {
+      console.log(JSON.stringify(partnerStatus(config).map((partner) => ({
+        key: partner.key, name: partner.name, configured: partner.configured, env: partner.env,
+      })), null, 2));
       break;
     }
 

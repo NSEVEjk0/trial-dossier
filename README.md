@@ -4,6 +4,8 @@ Trial Dossier is a personal agent that keeps a record of free trials and assembl
 
 The agent watches a mailbox for trial confirmations, ending notices, receipts and cancellation messages. It keeps a ledger of trials and their end dates, reminds the account holder before a trial converts into a paid subscription, and opens a case when a receipt arrives. For each case it walks the merchant's publicly reachable cancellation path in a fresh browser profile and writes a dossier that brings the messages, the screenshots, the page sources and a screen recording together, with a SHA-256 digest for every file.
 
+A case can also be archived to Box, summarised and compared with earlier cases through Pinecone, supplemented with a transcribed voice note through Deepgram, and its actions unlocked by signing in with WorkOS AuthKit. Each of these is an optional connector; the agent works without any of them.
+
 ## What the agent does
 
 1. **Reads the mailbox through a connector.** On a Sprite, requests to AgentMail pass through the connector gateway (`http://sprite.internal/v1/gateway/agentmail/<connection-id>/...`). The gateway adds the API key upstream; the Sprite sends no `Authorization` header.
@@ -12,6 +14,7 @@ The agent watches a mailbox for trial confirmations, ending notices, receipts an
 4. **Opens a case.** A receipt opens a case, links the relevant messages to it, and chooses a starting address for the walkthrough: a cancellation or account link in the receipt or the sign-up message when one is on the merchant's site, otherwise the merchant's website.
 5. **Walks the public path.** The walkthrough opens the starting address in an empty browser profile and follows links on the merchant's own site that relate to cancelling, billing or account settings. It records every page it visits. It stops when it reaches a sign-in page, an automated-access check, a visible cancellation button, published cancellation instructions, or the step and time limits.
 6. **Writes the dossier.** Each screenshot, page source and the screen recording is hashed with SHA-256 at the moment it is written. A manifest lists every file with its size, capture time and digest. The dossier is available as a web page and as a PDF, and the digests are checked again each time a case is opened.
+7. **Uses the connected partner services.** When a partner connector is configured, the agent runs its step automatically after a walkthrough is recorded: the evidence set is archived to a Box folder, an embedded summary of the case is stored in the Pinecone index and compared with earlier records, and a voice note from the account holder can be transcribed with Deepgram and added to the record. WorkOS AuthKit signs the owner in to unlock the actions.
 
 ## What the agent never does
 
@@ -36,6 +39,16 @@ The service is designed around one Sprite named `trial-dossier` in the `cryptfra
 | Web service | `sprite-env services create trial-dossier ... --http-port 8080` |
 | Schedule | Sprite automation `mailbox-check`, `*/15 * * * *` UTC, runs `node src/cli.js tick` |
 | Data | `/home/sprite/trial-dossier/var` (SQLite database and recorded files) |
+| Partner connectors (optional) | Box (OAuth), Pinecone (API key), Deepgram (API key), each reached through its gateway; WorkOS AuthKit for owner sign-in |
+
+Each partner connector is optional and independent. A connector is added in the Fly.io dashboard (organization → Sprites → Connectors), where its access policy and credential are configured; the rollout then sets the matching gateway variable in the deployment environment:
+
+| Partner | Gateway variable | What the agent does with it |
+| --- | --- | --- |
+| Box | `BOX_GATEWAY_URL` | Creates a `Trial Dossier` folder and a case subfolder, then uploads the dossier PDF, manifest, screenshots, page sources, recording and voice notes through `upload/files/content` (multipart with `attributes` before `file`). |
+| Pinecone | `PINECONE_GATEWAY_URL` | Creates a serverless index on first use, embeds a case summary with `POST /embed` (`multilingual-e5-large`), upserts it with `POST /indexes/<name>/vectors/upsert`, and queries the closest earlier records with `POST /indexes/<name>/query`. |
+| Deepgram | `DEEPGRAM_GATEWAY_URL` | Transcribes voice notes with `POST /v1/listen` (`nova-3`) and can synthesise a demonstration note with `POST /v1/speak` (`aura-asteria-en`). |
+| WorkOS | `WORKOS_CLIENT_ID`, `WORKOS_REDIRECT_URI` (optional `WORKOS_GATEWAY_URL`) | Runs the AuthKit authorization-code flow with PKCE and issues an owner session cookie that unlocks the actions. |
 
 ### Steps used to deploy
 
@@ -104,11 +117,15 @@ var/
       step-02.png ...
       recording.webm     the whole walkthrough
       manifest.json      files, sizes, capture times, SHA-256 digests, method
+    statements/
+      statement-01.wav   a voice note and its transcript
     dossier/
       dossier-TD-0001.pdf
 ```
 
 Every file is stored as an evidence row with its SHA-256 digest. Opening a case recalculates the digest of every file and reports anything that changed or went missing; `node src/cli.js verify` performs the same check for the whole deployment.
+
+A case page also shows the Box archive (folder path, file count, time), the voice statements with their transcripts and audio files, and the related records returned by Pinecone, each with its similarity score and a link when the related case is held locally.
 
 ## The demonstration dataset
 
@@ -135,6 +152,18 @@ npm test                         # unit, ledger, capture, web and end-to-end tes
 
 To open the action buttons in the browser, visit `http://localhost:8080/?key=<ACTION_KEY>` once; this sets an HttpOnly cookie. The same key can be sent as an `X-Action-Key` header for scripted use. Reading every page needs no key.
 
+Operator commands:
+
+```sh
+node src/cli.js capture TD-0001            # run the walkthrough for a case
+node src/cli.js dossier TD-0001            # build the PDF dossier
+node src/cli.js archive TD-0001            # archive the evidence set to Box
+node src/cli.js memory TD-0001             # add the case to Pinecone memory and list related records
+node src/cli.js voice-note TD-0001 --say "I cancelled the plan on the 28th of December."
+node src/cli.js voice-note TD-0001 --file ./note.webm
+node src/cli.js partners                   # show which partner connectors are configured
+```
+
 ### Configuration
 
 | Variable | Purpose |
@@ -142,11 +171,16 @@ To open the action buttons in the browser, visit `http://localhost:8080/?key=<AC
 | `PORT` | HTTP port of the web service (default `8080`). |
 | `PUBLIC_URL` | Public base URL used in links and in the demonstration dataset. |
 | `DATA_DIR` | Directory for the SQLite database and recorded files (default `./var`). |
-| `ACTION_KEY` | Key required for actions: checking the mailbox, running a walkthrough, rebuilding a dossier. |
+| `ACTION_KEY` | Key required for actions: checking the mailbox, running a walkthrough, archiving, adding a voice note, rebuilding a dossier. |
+| `SESSION_SECRET` | Secret used to sign WorkOS owner session cookies; falls back to the action key. |
 | `AGENTMAIL_GATEWAY_URL` | Sprites connector gateway base URL for AgentMail. No API key is needed in the environment. |
 | `AGENTMAIL_INBOX_ID` | Inbox to read; when empty, the first inbox of the account is used. |
 | `MAILBOX_ADDRESS` | Address shown in the interface as the place to forward messages. |
 | `AGENTMAIL_API_BASE`, `AGENTMAIL_API_KEY` | Direct AgentMail API access for local development. |
+| `BOX_GATEWAY_URL`, `BOX_FOLDER_NAME`, `BOX_AUTO_ARCHIVE` | Box connector gateway; root folder name (default `Trial Dossier`); archive automatically after a capture (default `true`). |
+| `PINECONE_GATEWAY_URL`, `PINECONE_INDEX_NAME`, `PINECONE_NAMESPACE`, `PINECONE_EMBED_MODEL`, `PINECONE_DIMENSION`, `PINECONE_CLOUD`, `PINECONE_REGION`, `PINECONE_AUTO_INDEX` | Pinecone connector gateway and index settings (defaults: `trial-dossier`, `cases`, `multilingual-e5-large`, `1024`, `aws`, `us-east-1`, automatic indexing on). |
+| `DEEPGRAM_GATEWAY_URL`, `DEEPGRAM_LISTEN_MODEL`, `DEEPGRAM_SPEAK_MODEL` | Deepgram connector gateway; transcription model (default `nova-3`) and speech model (default `aura-asteria-en`). |
+| `WORKOS_CLIENT_ID`, `WORKOS_REDIRECT_URI`, `WORKOS_API_BASE`, `WORKOS_GATEWAY_URL` | WorkOS AuthKit application settings. The gateway variable is optional and routes the code exchange through a Custom API connector for `api.workos.com`. |
 | `CAPTURE_ENABLED`, `CAPTURE_MAX_STEPS`, `CAPTURE_BUDGET_MS`, `CAPTURE_CHROMIUM_PATH` | Walkthrough limits and browser path. |
 | `AUTO_CAPTURE` | Run a walkthrough automatically when a case opens (default `true`). |
 | `DEMO_SITE_ENABLED` | Serve the demonstration website at `/demo/paperkite/` (default `true`). |
@@ -162,8 +196,12 @@ To open the action buttons in the browser, visit `http://localhost:8080/?key=<AC
 - `test/capture.test.js` — the walkthrough engine against a local fixture site: instructions, sign-in wall, visible cancellation button, automated-access check, missing page, the manifest and every digest.
 - `test/web.test.js` — pages, references, action-key protection, cookie flow, the capture API, dossier HTML and PDF, and tamper detection.
 - `test/e2e.test.js` — a stand-in AgentMail gateway that asserts no credentials leave the Sprite, mailbox sync, idempotent re-reads, the scheduled tick with capture and PDF, and a final integrity check.
+- `test/partners-box.test.js` — a stand-in Box gateway: folder creation and reuse, multipart uploads with `attributes` first, credential-free requests, failure handling, the archive as shown on the case page and in the dossier.
+- `test/partners-pinecone.test.js` — a stand-in Pinecone gateway: index creation, embedding, upsert, vector query, related records on the case page, dimension mismatch handling.
+- `test/partners-deepgram.test.js` — a stand-in Deepgram gateway: speech synthesis, transcription, the stored audio file and transcript, the dossier and manifest entries.
+- `test/partners-workos.test.js` — the AuthKit PKCE flow against a stand-in token endpoint: authorize URL, code exchange, owner session cookie, tamper and replay checks, sign-out.
 
-The capture and web tests start headless Chromium, so allow about twenty seconds for the suite.
+The capture, web and partner tests start headless Chromium or local fixture servers, so allow about thirty seconds for the suite.
 
 ## Repository layout
 
@@ -171,11 +209,12 @@ The capture and web tests start headless Chromium, so allow about twenty seconds
 src/
   config.js, db.js, util.js
   server.js              web service entry point
-  cli.js                 tick, sync, capture, dossier, load-demo, verify, key, status
+  cli.js                 tick, sync, capture, dossier, archive, memory, voice-note, load-demo, verify, key, status
   mail/                  text, forward and classification analysis
   domain/                ledger, reminders, mailbox sync, tick, demonstration loader
   capture/               page inspection rules, walkthrough engine, persistence
   dossier/               case model, dossier text, PDF generation
+  partners/              Box archival, Pinecone memory, Deepgram voice, WorkOS sign-in, gateway HTTP client
   web/                   Express routes, authentication, data queries, views
 public/                  stylesheet, fonts (self-hosted), progressive enhancement script, favicon
 fixtures/mail/           demonstration messages
@@ -187,8 +226,9 @@ test/                    automated tests
 - A walkthrough without an account sees only public pages. A cancellation flow that lives entirely behind a sign-in is recorded up to the sign-in page and no further.
 - Websites change; the record covers the pages as they appeared on the date stated in the dossier.
 - Message analysis is heuristic. The quoted sentence is always kept beside every extracted amount, date and term.
+- A voice note is the account holder's own statement, stored with its audio file and a hash. A transcript comes from the transcription service and is marked as such.
 - The dossier is a factual record prepared from the account holder's messages and a public website. It is not legal advice.
 
 ---
 
-Trial Dossier was built for the Fly.io Hack-mas (December 2026) and runs on a Fly.io Sprite with one Sprites connector. The interface uses the self-hosted typefaces Newsreader, Instrument Sans and IBM Plex Mono (SIL Open Font License).
+The interface uses the self-hosted typefaces Newsreader, Instrument Sans and IBM Plex Mono (SIL Open Font License).

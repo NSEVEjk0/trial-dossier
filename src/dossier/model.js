@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256File } from '../util.js';
+import { kvGet } from '../db.js';
 
 function safeParse(value) {
   if (!value) return null;
@@ -94,6 +95,13 @@ export function buildCaseModel(ctx, caseId) {
   const cancellationDocs = documents.filter((doc) => doc.doc_role === 'cancellation');
   const correspondence = documents.filter((doc) => !['signup', 'charge', 'cancellation'].includes(doc.doc_role));
 
+  /* Partner additions: Box archive, voice statements and Pinecone memory. */
+  const archiveRow = db.prepare('SELECT * FROM archives WHERE case_id = ?').get(caseRow.id) || null;
+  const archive = archiveRow ? { ...archiveRow, files: safeParse(archiveRow.files_json) || [] } : null;
+  const statements = db.prepare('SELECT * FROM case_statements WHERE case_id = ? ORDER BY id ASC').all(caseRow.id);
+  const related = db.prepare('SELECT * FROM memory_matches WHERE case_id = ? ORDER BY score DESC').all(caseRow.id);
+  const memoryIndexedAt = kvGet(db, `pinecone:case:${caseRow.id}`);
+
   return {
     case: caseRow,
     trial,
@@ -117,6 +125,10 @@ export function buildCaseModel(ctx, caseId) {
     dossierPdf,
     integrity: summarizeIntegrity(evidence),
     origin: caseRow.origin || 'mailbox',
+    archive,
+    statements,
+    related,
+    memoryIndexedAt,
   };
 }
 

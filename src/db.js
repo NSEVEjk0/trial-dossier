@@ -134,6 +134,42 @@ CREATE TABLE IF NOT EXISTS reminders (
   acknowledged_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS archives (
+  case_id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  folder_id TEXT,
+  folder_path TEXT,
+  files_json TEXT,
+  status TEXT NOT NULL,
+  error TEXT,
+  archived_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS case_statements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_id TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'voice',
+  source TEXT NOT NULL DEFAULT 'upload',
+  filename TEXT,
+  mime TEXT,
+  transcript TEXT NOT NULL,
+  confidence REAL,
+  model TEXT,
+  evidence_id INTEGER,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS memory_matches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_id TEXT NOT NULL,
+  matched_ref TEXT,
+  matched_case_id TEXT,
+  merchant TEXT,
+  score REAL,
+  snippet TEXT,
+  queried_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_trials_status ON trials(status);
 CREATE INDEX IF NOT EXISTS idx_cases_status ON cases(status);
 CREATE INDEX IF NOT EXISTS idx_events_case ON events(case_id);
@@ -141,6 +177,8 @@ CREATE INDEX IF NOT EXISTS idx_evidence_case ON evidence(case_id);
 CREATE INDEX IF NOT EXISTS idx_steps_case ON capture_steps(case_id);
 CREATE INDEX IF NOT EXISTS idx_documents_case ON case_documents(case_id);
 CREATE INDEX IF NOT EXISTS idx_messages_category ON mail_messages(category);
+CREATE INDEX IF NOT EXISTS idx_statements_case ON case_statements(case_id);
+CREATE INDEX IF NOT EXISTS idx_memory_case ON memory_matches(case_id);
 `;
 
 export function openDb(dataDir) {

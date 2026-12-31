@@ -16,6 +16,7 @@ const server = app.listen(config.port, '0.0.0.0', () => {
   const address = server.address();
   const port = address && typeof address === 'object' ? address.port : config.port;
   app.locals.localBaseUrl = `http://127.0.0.1:${port}`;
+  ctx.localBaseUrl = app.locals.localBaseUrl;
   console.log(`[trial-dossier] listening on 0.0.0.0:${port}`);
   console.log(`[trial-dossier] public URL: ${config.publicUrl}`);
   console.log(`[trial-dossier] data directory: ${config.dataDir}`);

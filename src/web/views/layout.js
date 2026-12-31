@@ -20,7 +20,7 @@ const BRAND_MARK = `<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="tru
  * Render a full page with the persistent sidebar, navigation and footer.
  * `body` must already be HTML (a string or SafeHtml).
  */
-export function renderLayout({ ctx, title, description = '', active = '', body, dataAttrs = {} }) {
+export function renderLayout({ ctx, title, description = '', active = '', body, dataAttrs = {}, user = null }) {
   const mailbox = mailboxStatus(ctx.db, ctx.config);
   let mailDot = 'dot-ok';
   let mailTitle = mailbox.address || 'Connected';
@@ -44,6 +44,14 @@ export function renderLayout({ ctx, title, description = '', active = '', body, 
     .filter(([, value]) => value !== undefined && value !== null && value !== '')
     .map(([key, value]) => `${key}="${esc(value)}"`)
     .join(' ');
+
+  const userBlock = user
+    ? `<div class="sidebar-user">
+        <div class="status-line"><span class="dot dot-ok"></span><span class="eyebrow">Owner</span></div>
+        <p class="sidebar-status-text">${esc(user.name || user.email || 'Signed in')}</p>
+        <form class="logout-form" method="post" action="/auth/logout"><button class="link-button" type="submit">Sign out</button></form>
+      </div>`
+    : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -76,6 +84,7 @@ export function renderLayout({ ctx, title, description = '', active = '', body, 
         <p class="sidebar-status-text">${esc(mailTitle)}</p>
         <p class="sidebar-status-meta">${esc(mailMeta)}</p>
       </div>
+      ${userBlock}
     </aside>
     <div class="main-wrap">
       <main id="main" class="main">${body}</main>

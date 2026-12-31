@@ -5,6 +5,7 @@ export const LIMITS = [
   'The walkthrough used no account and entered no credentials. Pages behind a sign-in were recorded only as far as the sign-in page itself; the steps a signed-in customer would see are not part of this record.',
   'The pages shown here are the public pages as they appeared on the date stated. Websites change, and the record covers that date only.',
   'Each file’s SHA-256 digest shows whether the file has changed since it was recorded. A matching digest does not by itself establish what a website showed on an earlier date.',
+  'A statement added by the account holder is that person’s own account. The audio is stored and hashed like any other file, and a transcript produced by the transcription service is marked as such; neither is independent evidence.',
   'This record was prepared from the account holder’s own messages and a public website. It is not legal advice, and it does not decide whether a charge can be reversed.',
 ];
 

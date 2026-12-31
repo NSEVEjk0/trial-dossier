@@ -223,10 +223,91 @@ function renderEvidence(model) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Statements, related records, Box archive                            */
+/* ------------------------------------------------------------------ */
+
+function renderStatements(ctx, model, { canAct }) {
+  const statements = model.statements || [];
+  const deepgramOn = Boolean(ctx.config.partners?.deepgram?.gatewayUrl);
+  if (statements.length === 0 && !deepgramOn) return null;
+
+  return html`<section class="section" aria-labelledby="statements-title">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title" id="statements-title">Statements from the account holder</h2>
+        <p class="section-note">Voice notes are transcribed with Deepgram and stored with the case. The audio file is listed in the evidence manifest with its own SHA-256 digest.</p>
+      </div>
+    </div>
+    ${statements.length === 0
+      ? html`<p class="quiet-line">No voice note has been added to this case yet.</p>`
+      : statements.map((statement) => html`
+          <blockquote class="quote">“${statement.transcript}”</blockquote>
+          <p class="quote-source">${statement.source === 'tts-demo' ? 'Demonstration voice note (synthesised and transcribed with Deepgram)' : 'Voice note'} · ${compactDateTime(statement.created_at)}${statement.model ? ` · model ${statement.model}` : ''}${typeof statement.confidence === 'number' ? ` · confidence ${Math.round(statement.confidence * 100)}%` : ''} · <a href="/evidence/${statement.evidence_id}">Open the audio</a></p>`)}
+    ${canAct && deepgramOn
+      ? html`<form class="statement-form" data-statement-form data-case-id="${model.case.id}">
+          <label class="field-label" for="statement-file">Add a voice note</label>
+          <div class="field-row">
+            <input id="statement-file" type="file" name="audio" accept="audio/*" required>
+            <button class="btn btn-small" type="submit">Transcribe voice note</button>
+          </div>
+          <p class="field-hint">Record a short note on your phone or computer and choose the file here. It is sent through the Deepgram connector for transcription. Files are limited to 20 MB.</p>
+          <p class="field-hint" data-statement-status role="status"></p>
+        </form>`
+      : (!deepgramOn ? html`<p class="section-note">Connect Deepgram on this deployment to transcribe voice notes.</p>` : '')}
+  </section>`;
+}
+
+function renderRelated(ctx, model, { canAct, recorded }) {
+  const pineconeOn = Boolean(ctx.config.partners?.pinecone?.gatewayUrl);
+  const related = model.related || [];
+  if (!pineconeOn && related.length === 0) return null;
+  const indexedAt = model.memoryIndexedAt;
+
+  return html`<section class="section" aria-labelledby="related-title">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title" id="related-title">Related records</h2>
+        <p class="section-note">Earlier cases closest to this one in the Pinecone memory, found from an embedded summary of the charge, the terms stated at sign-up and the cancellation path observed.${indexedAt ? ` This case was added to the memory on ${compactDateTime(indexedAt)}.` : ''}</p>
+      </div>
+      ${canAct && recorded && !indexedAt ? html`<button class="btn btn-small" type="button" data-run-memory="${model.case.id}">${icon('refresh')} Add to Pinecone memory</button>` : ''}
+    </div>
+    ${related.length
+      ? html`<div class="related-list">${related.map((match) => html`<div class="related-item">
+          <div class="related-main">
+            <div class="related-title">${match.matched_case_id ? html`<a href="/cases/${match.matched_case_id}">${match.merchant}</a>` : match.merchant}${match.matched_ref ? html` <span class="mono muted">${match.matched_ref}</span>` : ''}</div>
+            <p class="related-snippet clamp-2">${match.snippet || 'No summary was stored with this record.'}</p>
+          </div>
+          <div class="related-score" title="Cosine similarity">${typeof match.score === 'number' ? match.score.toFixed(2) : '—'}</div>
+        </div>`)}</div>`
+      : html`<p class="quiet-line">${indexedAt ? 'No earlier record is close to this one yet. Every new case is compared as the memory grows.' : 'This case has not been added to the memory yet.'}</p>`}
+  </section>`;
+}
+
+function renderBoxBlock(ctx, model, c, { canAct, recorded }) {
+  if (!ctx.config.partners?.box?.gatewayUrl) return '';
+  const archive = model.archive;
+  const uploaded = archive?.files?.filter((file) => file.state === 'uploaded') || [];
+  return html`<div class="partner-block">
+    <div class="partner-block-head">
+      <span class="eyebrow">Box archive</span>
+      ${archive?.status === 'archived' ? chip('Archived', 'chip-ok') : archive?.status === 'failed' ? chip('Did not complete', 'chip-seal') : chip('Not archived', 'chip-muted')}
+    </div>
+    ${archive?.status === 'archived'
+      ? html`<p class="partner-block-text">${uploaded.length} ${uploaded.length === 1 ? 'file' : 'files'} in “${archive.folder_path}” · ${compactDateTime(archive.archived_at)}</p>`
+      : archive?.status === 'failed'
+        ? html`<p class="partner-block-text">The last attempt did not complete: ${archive.error}</p>`
+        : html`<p class="partner-block-text">Copy the evidence set to the Box folder “${ctx.config.partners.box.folderName}”.</p>`}
+    ${canAct && recorded
+      ? html`<button class="btn btn-small" type="button" data-run-archive="${c.id}">${icon('archive')} ${archive?.status === 'archived' ? 'Update Box archive' : 'Archive to Box'}</button>`
+      : ''}
+  </div>`;
+}
+
+/* ------------------------------------------------------------------ */
 /* Record card (aside)                                                 */
 /* ------------------------------------------------------------------ */
 
-function renderRecordCard(model, c, { canAct, recorded, capturing, failed }) {
+function renderRecordCard(ctx, model, c, { canAct, recorded, capturing, failed }) {
   const st = caseStatus(c);
   const amountText = c.charge_amount_cents ? formatMoney(c.charge_amount_cents, c.currency || 'USD') : 'Not stated';
   return html`<aside class="case-aside" aria-label="Record card">
@@ -254,6 +335,7 @@ function renderRecordCard(model, c, { canAct, recorded, capturing, failed }) {
           : ''}
       </div>
       ${model.evidence.length ? html`<p class="record-foot">${integritySummaryText(model.integrity)}</p>` : ''}
+      ${renderBoxBlock(ctx, model, c, { canAct, recorded })}
       ${model.origin === 'demo'
         ? html`<p class="record-note">This record was assembled from the demonstration dataset included with the application. The messages were loaded from local sample files rather than received through the mailbox connection.</p>`
         : ''}
@@ -308,6 +390,9 @@ export function renderCasePage(ctx, model, { canAct = false } = {}) {
       </section>`
     : '';
 
+  const statementsSection = renderStatements(ctx, model, { canAct });
+  const relatedSection = renderRelated(ctx, model, { canAct, recorded });
+
   const body = html`
     <nav class="breadcrumb" aria-label="Breadcrumb">
       <a href="/cases">Cases</a><span class="sep">/</span><span>${c.ref}</span>
@@ -352,7 +437,9 @@ export function renderCasePage(ctx, model, { canAct = false } = {}) {
         </section>
 
         ${walkSection}
+        ${statementsSection || ''}
         ${evidenceSection}
+        ${relatedSection || ''}
 
         <section class="section" aria-labelledby="limits-title">
           <div class="section-head">
@@ -371,7 +458,7 @@ export function renderCasePage(ctx, model, { canAct = false } = {}) {
         </section>
       </div>
 
-      ${renderRecordCard(model, c, { canAct, recorded, capturing, failed })}
+      ${renderRecordCard(ctx, model, c, { canAct, recorded, capturing, failed })}
     </div>
   `;
 
