@@ -40,14 +40,17 @@ The service is designed around one Sprite named `trial-dossier` in the `cryptfra
 ### Steps used to deploy
 
 ```sh
-# 1. Copy the application into the Sprite (node_modules and var are excluded).
-fly sprites file push --recursive --exclude node_modules --exclude var ./ trial-dossier:/home/sprite/trial-dossier
+# 1. Copy the application into the Sprite from a clean staging directory
+#    (node_modules and var are not part of the copy).
+rsync -a --exclude node_modules --exclude var --exclude .git ./ /tmp/trial-dossier-stage/
+fly sprites file push -r -s trial-dossier /tmp/trial-dossier-stage/ /home/sprite/trial-dossier/
 
 # 2. Install dependencies and the browser used for walkthroughs and PDFs.
 fly sprites exec -s trial-dossier -- sh -lc 'cd /home/sprite/trial-dossier && npm ci --omit=dev'
 fly sprites exec -s trial-dossier -- sh -lc 'cd /home/sprite/trial-dossier && npx playwright install --with-deps chromium'
 
 # 3. Write the deployment environment file (see .env.example) and register the web service.
+#    Node is installed under mise on this image; use its full path.
 fly sprites exec -s trial-dossier -- sh -lc 'cd /home/sprite/trial-dossier && cat > .env <<EOF
 PORT=8080
 PUBLIC_URL=https://trial-dossier-cavx7.sprites.app
@@ -60,13 +63,14 @@ MAILBOX_ADDRESS=trial-dossier@agentmail.to
 TICK_SCHEDULE=Every 15 minutes (UTC)
 EOF'
 fly sprites exec -s trial-dossier -- sprite-env services create trial-dossier \
-  --cmd /usr/bin/node --args --env-file=.env,src/server.js \
-  --dir /home/sprite/trial-dossier --http-port 8080
+  --http-port 8080 --dir /home/sprite/trial-dossier --restart always -- \
+  /usr/local/share/mise/installs/node/26.10.0/bin/node --env-file=.env src/server.js
 
-# 4. Make the URL public and schedule the mailbox check.
+# 4. Make the URL public and schedule the mailbox check. The command must load
+#    the environment file itself, because automation processes start without it.
 fly sprites config update -s trial-dossier --url-auth public
-fly sprites automations create -s trial-dossier mailbox-check --cron '*/15 * * * *' --timeout 5m --exec -- \
-  sh -c 'cd /home/sprite/trial-dossier && exec /usr/bin/node src/cli.js tick'
+fly sprites automations create -s trial-dossier mailbox-check --cron '*/15 * * * *' --timeout 5m --after sleep_if_woken --exec -- \
+  sh -c 'cd /home/sprite/trial-dossier && exec /usr/local/share/mise/installs/node/26.10.0/bin/node --env-file=.env src/cli.js tick'
 ```
 
 The connector is created with the Sprites API and a restricted policy:
