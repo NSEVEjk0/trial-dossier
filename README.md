@@ -6,6 +6,24 @@ The agent watches a mailbox for trial confirmations, ending notices, receipts an
 
 A case can also be archived to Box, summarised and compared with earlier cases through Pinecone, supplemented with a transcribed voice note through Deepgram, and its actions unlocked by signing in with WorkOS AuthKit. Each of these is an optional connector; the agent works without any of them.
 
+## The web interface
+
+The application is live at [trial-dossier-cavx7.sprites.app](https://trial-dossier-cavx7.sprites.app). The interface is served by the same Express process that runs on the Sprite, with no front-end build step and no external requests: the fonts are self-hosted and the stylesheet, progressive-enhancement script and icons are served from the Sprite itself.
+
+The overview opens with the product in one screen: the promise, the latest recorded case as a live record card, and figures taken from the database behind it. Below that sit the watchlist, the trial ledger, the case list, and sections that explain how the agent works, the principles it keeps and the optional connections a deployment can add.
+
+![The Trial Dossier overview with the latest recorded case](docs/screenshots/overview.jpg)
+
+A case page is the full dossier. A dark masthead carries the merchant, the charge and the seal. The summary sets what the sign-up message stated beside what the public walkthrough observed. The timeline lists the messages and agent records in order. The public cancellation path shows each recorded page in a browser frame, the published cancellation steps are reproduced with their source address, and the evidence manifest lists every file with its SHA-256 digest and the result of the integrity check performed when the page was opened.
+
+![A case page with the walkthrough and the record card](docs/screenshots/walkthrough.jpg)
+
+![The evidence manifest with verified SHA-256 digests](docs/screenshots/evidence.jpg)
+
+The Method page describes the procedure in full, the System page shows how the deployment is wired, and the printable dossier at `/cases/<id>/dossier` uses the same stylesheet with print rules so that the generated PDF keeps its cover, sections and manifest tables. The interface follows the system colour scheme, works without JavaScript for reading, and keeps its controls reachable by keyboard.
+
+![The Method page](docs/screenshots/method.jpg)
+
 ## What the agent does
 
 1. **Reads the mailbox through a connector.** On a Sprite, requests to AgentMail pass through the connector gateway (`http://sprite.internal/v1/gateway/agentmail/<connection-id>/...`). The gateway adds the API key upstream; the Sprite sends no `Authorization` header.
