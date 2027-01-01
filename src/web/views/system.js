@@ -55,8 +55,8 @@ export function renderSystemPage(ctx, data, { canAct = false, user = null } = {}
     </dl>`;
 
   const partnerCards = partners.map((partner) => html`
-    <section class="card sys-card partner-card" aria-labelledby="partner-${partner.key}">
-      <div class="partner-head">
+    <section class="card partner-card" aria-labelledby="partner-${partner.key}">
+      <div class="card-head">
         <span class="eyebrow">Partner connector</span>
         ${chip(partner.configured ? 'Connected' : 'Not connected', partner.configured ? 'chip-ok' : 'chip-muted')}
       </div>
@@ -78,73 +78,81 @@ export function renderSystemPage(ctx, data, { canAct = false, user = null } = {}
 
   const body = html`
     <header class="page-head">
-      <div class="eyebrow">System</div>
-      <h1 class="page-title">Connection and storage.</h1>
-      <p class="lede">This page shows how the agent is wired on this Sprite: the mailbox connection, the scheduled check, the files on disk, the partner connectors and the state of the evidence. Nothing here is needed to read a case.</p>
+      <div class="container">
+        <div class="eyebrow">System</div>
+        <h1 class="page-title">Connection and storage.</h1>
+        <p class="lede">This page shows how the agent is wired on this Sprite: the mailbox connection, the scheduled check, the files on disk, the partner connectors and the state of the evidence. Nothing here is needed to read a case.</p>
+      </div>
     </header>
 
-    <div class="sys-grid">
-      <section class="card sys-card" aria-labelledby="sys-mail">
-        <div class="status-line"><span class="dot ${mailboxDot}"></span><span class="eyebrow">Mailbox</span></div>
-        <h2 class="sys-title sys-title-after-status" id="sys-mail">AgentMail connection</h2>
-        ${mailboxBody}
-      </section>
+    <div class="container page-body">
+      <div class="sys-grid">
+        <section class="card sys-card" aria-labelledby="sys-mail">
+          <div class="card-head">
+            <span class="card-status"><span class="dot ${mailboxDot}"></span><span class="eyebrow">Mailbox</span></span>
+            ${chip(mailbox.configured ? (mailbox.lastSyncError ? 'Needs attention' : 'Connected') : 'Not connected', mailbox.configured ? (mailbox.lastSyncError ? 'chip-warn' : 'chip-ok') : 'chip-muted')}
+          </div>
+          <h2 class="sys-title" id="sys-mail">AgentMail connection</h2>
+          ${mailboxBody}
+        </section>
 
-      <section class="card sys-card" aria-labelledby="sys-tick">
-        <span class="eyebrow">Schedule</span>
-        <h2 class="sys-title" id="sys-tick">Scheduled check</h2>
-        <p class="sys-body">A Sprite automation runs the check on a schedule, even while the Sprite is asleep, and wakes it when needed. The command reads new mail, updates the ledger, records reminders and runs any pending walkthroughs:</p>
-        <pre class="code-block">node src/cli.js tick</pre>
-        ${tickRows}
-      </section>
+        <section class="card sys-card" aria-labelledby="sys-tick">
+          <div class="card-head"><span class="eyebrow">Schedule</span></div>
+          <h2 class="sys-title" id="sys-tick">Scheduled check</h2>
+          <p class="sys-body">A Sprite automation runs the check on a schedule, even while the Sprite is asleep, and wakes it when needed. The command reads new mail, updates the ledger, records reminders and runs any pending walkthroughs:</p>
+          <pre class="code-block">node src/cli.js tick</pre>
+          ${tickRows}
+        </section>
 
-      <section class="card sys-card" aria-labelledby="sys-store">
-        <span class="eyebrow">Storage</span>
-        <h2 class="sys-title" id="sys-store">On this Sprite</h2>
-        <dl class="sys-rows">
-          <div class="sys-row"><dt>Data directory</dt><dd class="mono">${dataDir}</dd></div>
-          <div class="sys-row"><dt>Database</dt><dd>${formatBytes(dbBytes)}</dd></div>
-          <div class="sys-row"><dt>Evidence files</dt><dd>${evidenceCount} · ${formatBytes(evidenceBytes)}</dd></div>
-          <div class="sys-row"><dt>Capture engine</dt><dd>${data.captureEnabled ? 'Enabled (Chromium, fresh profile per run)' : 'Disabled'}</dd></div>
-        </dl>
-        <p class="sys-body">The database and all recorded files stay on this machine. Nothing is uploaded to another service except through the partner connectors listed below.</p>
-      </section>
+        <section class="card sys-card" aria-labelledby="sys-store">
+          <div class="card-head"><span class="eyebrow">Storage</span></div>
+          <h2 class="sys-title" id="sys-store">On this Sprite</h2>
+          <dl class="sys-rows">
+            <div class="sys-row"><dt>Data directory</dt><dd class="mono">${dataDir}</dd></div>
+            <div class="sys-row"><dt>Database</dt><dd>${formatBytes(dbBytes)}</dd></div>
+            <div class="sys-row"><dt>Evidence files</dt><dd>${evidenceCount} · ${formatBytes(evidenceBytes)}</dd></div>
+            <div class="sys-row"><dt>Capture engine</dt><dd>${data.captureEnabled ? 'Enabled (Chromium, fresh profile per run)' : 'Disabled'}</dd></div>
+          </dl>
+          <p class="sys-body">The database and all recorded files stay on this machine. Nothing is uploaded to another service except through the partner connectors listed below.</p>
+        </section>
 
-      <section class="card sys-card" aria-labelledby="sys-integrity">
-        <span class="eyebrow">Integrity</span>
-        <h2 class="sys-title" id="sys-integrity">Evidence check</h2>
-        ${integrityBody}
-      </section>
+        <section class="card sys-card" aria-labelledby="sys-integrity">
+          <div class="card-head"><span class="eyebrow">Integrity</span></div>
+          <h2 class="sys-title" id="sys-integrity">Evidence check</h2>
+          ${integrityBody}
+        </section>
 
-      <section class="card sys-card" aria-labelledby="sys-kinds">
-        <span class="eyebrow">Messages</span>
-        <h2 class="sys-title" id="sys-kinds">What the mailbox has contained</h2>
-        ${categoriesBody}
-      </section>
+        <section class="card sys-card" aria-labelledby="sys-kinds">
+          <div class="card-head"><span class="eyebrow">Messages</span></div>
+          <h2 class="sys-title" id="sys-kinds">What the mailbox has contained</h2>
+          ${categoriesBody}
+        </section>
 
-      <section class="card sys-card" aria-labelledby="sys-actions">
-        <span class="eyebrow">Actions</span>
-        <h2 class="sys-title" id="sys-actions">Private actions</h2>
-        <p class="sys-body">Reading every page needs no key. Checking the mailbox, running a walkthrough, archiving to Box, adding a voice note and rebuilding a dossier are reserved to the owner. The owner is identified by the action key — sent in an <span class="mono">X-Action-Key</span> header or set once by opening <span class="mono">/?key=YOUR_KEY</span> in a browser — or by signing in with WorkOS below.</p>
-        <p class="sys-body">The action key is stored in the deployment’s environment as <span class="mono">ACTION_KEY</span>. It is never shown on a page and never written into a record. ${canAct ? 'This browser currently has owner access.' : 'This browser does not have owner access yet.'}</p>
-      </section>
+        <section class="card sys-card" aria-labelledby="sys-actions">
+          <div class="card-head"><span class="eyebrow">Actions</span></div>
+          <h2 class="sys-title" id="sys-actions">Private actions</h2>
+          <p class="sys-body">Reading every page needs no key. Checking the mailbox, running a walkthrough, archiving to Box, adding a voice note and rebuilding a dossier are reserved to the owner. The owner is identified by the action key — sent in an <span class="mono">X-Action-Key</span> header or set once by opening <span class="mono">/?key=YOUR_KEY</span> in a browser — or by signing in with WorkOS below.</p>
+          <p class="sys-body">The action key is stored in the deployment’s environment as <span class="mono">ACTION_KEY</span>. It is never shown on a page and never written into a record. ${canAct ? 'This browser currently has owner access.' : 'This browser does not have owner access yet.'}</p>
+        </section>
 
-      <section class="card sys-card" aria-labelledby="sys-signin">
-        <span class="eyebrow">Owner sign-in</span>
-        <h2 class="sys-title" id="sys-signin">WorkOS AuthKit</h2>
-        ${signInBody}
+        <section class="card sys-card" aria-labelledby="sys-signin">
+          <div class="card-head"><span class="eyebrow">Owner sign-in</span></div>
+          <h2 class="sys-title" id="sys-signin">WorkOS AuthKit</h2>
+          ${signInBody}
+        </section>
+      </div>
+
+      <section class="section" aria-labelledby="sys-partners">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Partners</div>
+            <h2 class="section-title" id="sys-partners">Partner connections</h2>
+            <p class="section-note">Each partner integration is optional. When its connector is configured, the agent uses it automatically whenever a case is recorded; every call goes through the Sprites connector gateway.</p>
+          </div>
+        </div>
+        <div class="sys-grid">${partnerCards}</div>
       </section>
     </div>
-
-    <section class="section" aria-labelledby="sys-partners">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title" id="sys-partners">Partner connections</h2>
-          <p class="section-note">Each partner integration is optional. When its connector is configured, the agent uses it automatically whenever a case is recorded; every call goes through the Sprites connector gateway.</p>
-        </div>
-      </div>
-      <div class="sys-grid">${partnerCards}</div>
-    </section>
   `;
   return body;
 }

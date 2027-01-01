@@ -4,7 +4,7 @@ import path from 'node:path';
 import { ROOT } from '../config.js';
 import { nowIso, safeSegment } from '../util.js';
 import { overviewData, casesData, systemData } from './data.js';
-import { renderLayout } from './views/layout.js';
+import { renderLayout, BRAND_MARK } from './views/layout.js';
 import { renderOverview } from './views/overview.js';
 import { renderCasesPage } from './views/cases.js';
 import { renderCasePage } from './views/case.js';
@@ -49,11 +49,29 @@ function renderErrorDocument(code) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${copy.title} · Trial Dossier</title>
+  <meta name="color-scheme" content="light dark">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Trial Dossier — overview">
+        ${BRAND_MARK}
+        <span class="brand-text">
+          <span class="brand-name">Trial Dossier</span>
+          <span class="brand-sub">Personal trial ledger</span>
+        </span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a class="nav-link" href="/">Overview</a>
+        <a class="nav-link" href="/cases">Cases</a>
+        <a class="nav-link" href="/method">Method</a>
+        <a class="nav-link" href="/system">System</a>
+      </nav>
+    </div>
+  </header>
   <main class="main">
     <div class="error-page">
       <div class="error-code">Error ${code}</div>

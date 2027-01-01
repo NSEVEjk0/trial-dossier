@@ -13,7 +13,15 @@ export function overviewData(ctx, now = new Date()) {
       ORDER BY CASE WHEN status IN ('watching', 'reminder_sent') THEN 0 ELSE 1 END,
                trial_end_at IS NULL, trial_end_at ASC, created_at DESC`,
   ).all();
-  const cases = db.prepare('SELECT * FROM cases ORDER BY created_at DESC').all();
+  const cases = db.prepare(
+    `SELECT c.*,
+            t.ref AS trial_ref, t.status AS trial_status,
+            (SELECT COUNT(*) FROM capture_steps s WHERE s.case_id = c.id) AS step_count,
+            (SELECT COUNT(*) FROM evidence e WHERE e.case_id = c.id) AS evidence_count,
+            (SELECT COUNT(*) FROM capture_instructions i WHERE i.case_id = c.id) AS instruction_count
+       FROM cases c LEFT JOIN trials t ON t.id = c.trial_id
+      ORDER BY c.created_at DESC`,
+  ).all();
   const active = trials.filter((trial) => trial.status === 'watching' || trial.status === 'reminder_sent');
   const chargesAheadCents = active.reduce((sum, trial) => sum + (trial.amount_cents || 0), 0);
   const attention = active.filter((trial) => {
@@ -35,13 +43,22 @@ export function overviewData(ctx, now = new Date()) {
     messages: db.prepare('SELECT COUNT(*) AS c FROM mail_messages').get().c,
     evidence: db.prepare('SELECT COUNT(*) AS c FROM evidence').get().c,
   };
-  return { trials, active, cases, attention, endingSoon, chargesAheadCents, counts, now, mailbox: mailboxStatus(db, ctx.config) };
+  const featured = cases.find((item) => item.status === 'recorded') || cases[0] || null;
+  return {
+    trials, active, cases, attention, endingSoon, chargesAheadCents, counts, now, featured,
+    integrity: verifyAllEvidence(ctx),
+    mailbox: mailboxStatus(db, ctx.config),
+  };
 }
 
 export function casesData(ctx) {
   const { db } = ctx;
   const cases = db.prepare(
-    `SELECT c.*, t.ref AS trial_ref, t.status AS trial_status
+    `SELECT c.*,
+            t.ref AS trial_ref, t.status AS trial_status,
+            (SELECT COUNT(*) FROM capture_steps s WHERE s.case_id = c.id) AS step_count,
+            (SELECT COUNT(*) FROM evidence e WHERE e.case_id = c.id) AS evidence_count,
+            (SELECT COUNT(*) FROM capture_instructions i WHERE i.case_id = c.id) AS instruction_count
        FROM cases c LEFT JOIN trials t ON t.id = c.trial_id
       ORDER BY c.created_at DESC`,
   ).all();

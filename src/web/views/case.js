@@ -59,17 +59,19 @@ function renderTimeline(model) {
   return html`<ol class="timeline">
     ${items.map((item) => html`<li class="tl-item" data-kind="${item.kind}">
       <span class="tl-dot" aria-hidden="true"></span>
-      <div class="tl-head">
-        <span class="tl-time">${formatDateTime(item.at)}</span>
-        <span class="tl-role">${item.role}</span>
+      <div class="tl-content">
+        <div class="tl-head">
+          <span class="tl-time">${formatDateTime(item.at)}</span>
+          <span class="tl-role">${item.role}</span>
+        </div>
+        <h3 class="tl-title">${item.title}</h3>
+        ${item.meta ? html`<p class="tl-meta">${item.meta}</p>` : ''}
+        ${item.quote ? html`<blockquote class="tl-quote quote">“${item.quote}”</blockquote>` : ''}
+        ${item.body ? html`<div class="tl-body"><p>${item.body}</p></div>` : ''}
+        ${item.doc && item.doc.body_text
+          ? html`<details class="msg-details"><summary>Read the full message</summary><pre>${truncate(item.doc.body_text, 4500)}</pre></details>`
+          : ''}
       </div>
-      <h3 class="tl-title">${item.title}</h3>
-      ${item.meta ? html`<p class="tl-meta">${item.meta}</p>` : ''}
-      ${item.quote ? html`<blockquote class="tl-quote quote">“${item.quote}”</blockquote>` : ''}
-      ${item.body ? html`<div class="tl-body"><p>${item.body}</p></div>` : ''}
-      ${item.doc && item.doc.body_text
-        ? html`<details class="msg-details"><summary>Read the full message</summary><pre>${truncate(item.doc.body_text, 4500)}</pre></details>`
-        : ''}
     </li>`)}
   </ol>`;
 }
@@ -97,7 +99,7 @@ function renderSummary(model, c, { canAct, recorded, capturing, failed }) {
           ? html`<p class="compare-meta">Also stated: ${otherPromises.map((item, index) => html`${index ? '; ' : ''}“${item.text}”`)}</p>`
           : ''}
       </div>
-      <div class="compare-col">
+      <div class="compare-col compare-col-seal">
         <div class="compare-label"><span class="dot dot-seal"></span><span class="eyebrow">Observed in the public walkthrough · ${formatDate(c.capture_finished_at)}</span></div>
         <p class="compare-found">${outcomeLabel(c.capture_outcome)}</p>
         <p class="compare-meta">${model.steps.length} public ${model.steps.length === 1 ? 'page' : 'pages'} recorded from ${startHost}${model.instructions.length ? ` · ${model.instructions[0].steps.length} cancellation steps published` : ''}.</p>
@@ -139,24 +141,33 @@ function renderWalkthrough(model, c) {
     const shot = model.screenshotByStep.get(step.step_no);
     return html`<article class="walk-step">
       <div class="walk-head">
-        <span class="walk-no">Step ${String(step.step_no).padStart(2, '0')}</span>
-        <span class="walk-action">${step.action}</span>
+        <span class="walk-no">${String(step.step_no).padStart(2, '0')}</span>
+        <div class="walk-titles">
+          <span class="walk-action">${step.action}</span>
+          ${step.title ? html`<p class="walk-meta">${step.title}</p>` : ''}
+        </div>
       </div>
-      <span class="walk-url">${step.url}</span>
-      ${step.title ? html`<p class="walk-meta">${step.title}</p>` : ''}
       ${step.note ? html`<p class="walk-note">${step.note}</p>` : ''}
       ${shot
         ? html`<figure class="walk-figure">
-            <a href="/evidence/${shot.id}" target="_blank" rel="noopener"><img src="/evidence/${shot.id}" alt="Screenshot recorded at step ${step.step_no}" loading="lazy"></a>
+            <div class="browser-frame">
+              <div class="browser-bar" aria-hidden="true">
+                <span class="browser-dots"><i></i><i></i><i></i></span>
+                <span class="browser-url">${step.url}</span>
+              </div>
+              <a class="browser-view" href="/evidence/${shot.id}" target="_blank" rel="noopener"><img src="/evidence/${shot.id}" alt="Screenshot recorded at step ${step.step_no}" loading="lazy"></a>
+            </div>
             <figcaption class="walk-cap"><span>Captured ${compactDateTime(step.observed_at)}</span><span>Open full size</span></figcaption>
           </figure>`
-        : ''}
+        : html`<p class="walk-url">${step.url}</p>`}
     </article>`;
   });
 
   const instructions = model.instructions.map((list) => html`<div class="instructions">
-    <div class="instructions-title">${list.title}</div>
-    <div class="instructions-source">${list.source_url}</div>
+    <div class="instructions-head">
+      <div class="instructions-title">${list.title}</div>
+      <div class="instructions-source">${list.source_url}</div>
+    </div>
     <ol class="steps-ol">${list.steps.map((item) => html`<li>${item}</li>`)}</ol>
   </div>`);
 
@@ -234,6 +245,7 @@ function renderStatements(ctx, model, { canAct }) {
   return html`<section class="section" aria-labelledby="statements-title">
     <div class="section-head">
       <div>
+        <div class="eyebrow">Voice notes</div>
         <h2 class="section-title" id="statements-title">Statements from the account holder</h2>
         <p class="section-note">Voice notes are transcribed with Deepgram and stored with the case. The audio file is listed in the evidence manifest with its own SHA-256 digest.</p>
       </div>
@@ -266,6 +278,7 @@ function renderRelated(ctx, model, { canAct, recorded }) {
   return html`<section class="section" aria-labelledby="related-title">
     <div class="section-head">
       <div>
+        <div class="eyebrow">Memory</div>
         <h2 class="section-title" id="related-title">Related records</h2>
         <p class="section-note">Earlier cases closest to this one in the Pinecone memory, found from an embedded summary of the charge, the terms stated at sign-up and the cancellation path observed.${indexedAt ? ` This case was added to the memory on ${compactDateTime(indexedAt)}.` : ''}</p>
       </div>
@@ -313,7 +326,7 @@ function renderRecordCard(ctx, model, c, { canAct, recorded, capturing, failed }
   return html`<aside class="case-aside" aria-label="Record card">
     <div class="record-card">
       <div class="record-card-head">
-        <span class="eyebrow">Record</span>
+        <span class="eyebrow eyebrow-on-dark">The record</span>
         ${chip(st.label, st.cls)}
       </div>
       ${recorded ? html`<div class="record-seal">${sealSvg({ ref: c.ref, date: compactDate(c.capture_finished_at) })}</div>` : ''}
@@ -337,7 +350,7 @@ function renderRecordCard(ctx, model, c, { canAct, recorded, capturing, failed }
       ${model.evidence.length ? html`<p class="record-foot">${integritySummaryText(model.integrity)}</p>` : ''}
       ${renderBoxBlock(ctx, model, c, { canAct, recorded })}
       ${model.origin === 'demo'
-        ? html`<p class="record-note">This record was assembled from the demonstration dataset included with the application. The messages were loaded from local sample files rather than received through the mailbox connection.</p>`
+        ? html`<p class="record-note">This record was assembled from the demonstration mailbox included with this deployment. The messages were read from local sample files rather than received through the live mailbox connection.</p>`
         : ''}
     </div>
     ${!canAct && !recorded
@@ -371,6 +384,7 @@ export function renderCasePage(ctx, model, { canAct = false } = {}) {
     ? html`<section class="section" aria-labelledby="walk-title">
         <div class="section-head">
           <div>
+            <div class="eyebrow">Walkthrough</div>
             <h2 class="section-title" id="walk-title">The public cancellation path</h2>
             <p class="section-note">Pages reached by following public links from the starting address (${c.target_source || 'recorded with the case'}). No account was used and no form was submitted.</p>
           </div>
@@ -383,6 +397,7 @@ export function renderCasePage(ctx, model, { canAct = false } = {}) {
     ? html`<section class="section" aria-labelledby="evidence-title">
         <div class="section-head">
           <div>
+            <div class="eyebrow">Integrity</div>
             <h2 class="section-title" id="evidence-title">Evidence files</h2>
           </div>
         </div>
@@ -394,71 +409,91 @@ export function renderCasePage(ctx, model, { canAct = false } = {}) {
   const relatedSection = renderRelated(ctx, model, { canAct, recorded });
 
   const body = html`
-    <nav class="breadcrumb" aria-label="Breadcrumb">
-      <a href="/cases">Cases</a><span class="sep">/</span><span>${c.ref}</span>
-    </nav>
-
-    <header class="case-head">
-      <div class="eyebrow">Case ${c.ref} · Opened ${formatDate(c.created_at)}</div>
-      <h1 class="page-title">${c.merchant}</h1>
-      <p class="lede">${lede}</p>
-      <div class="case-head-chips">
-        ${chip(st.label, st.cls)}
-        ${recorded ? chip(outcomeLabel(c.capture_outcome), 'chip-gold chip-plain') : ''}
-        ${model.trial ? chip(`Trial ${model.trial.ref}`, 'chip-muted chip-plain') : ''}
-        ${c.origin === 'demo' ? chip('Demonstration record', 'chip-muted chip-plain') : ''}
+    <header class="case-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="/cases">Cases</a><span class="sep">/</span><span>${c.ref}</span>
+        </nav>
+        <div class="case-hero-grid">
+          <div>
+            <div class="eyebrow eyebrow-on-dark">Case ${c.ref} · Opened ${formatDate(c.created_at)}</div>
+            <h1 class="hero-title">${c.merchant}</h1>
+            <p class="hero-lede">${lede}</p>
+            <div class="case-head-chips">
+              ${chip(st.label, st.cls)}
+              ${recorded ? chip(outcomeLabel(c.capture_outcome), 'chip-gold chip-plain') : ''}
+              ${model.trial ? chip(`Trial ${model.trial.ref}`, 'chip-muted chip-plain') : ''}
+              ${c.origin === 'demo' ? chip('Demonstration record', 'chip-muted chip-plain') : ''}
+            </div>
+          </div>
+          ${recorded
+            ? html`<div class="case-hero-seal">${sealSvg({ ref: c.ref, date: compactDate(c.capture_finished_at) })}</div>`
+            : ''}
+        </div>
       </div>
     </header>
 
-    ${capturing
-      ? html`<div class="capture-live" data-capture-live data-status-url="/api/cases/${c.id}" role="status">
-          <span class="pulse" aria-hidden="true"></span>
-          <span>Recording the public cancellation path in a fresh browser profile. This page updates when the walkthrough finishes.</span>
-        </div>`
-      : ''}
+    <div class="container case-container">
+      ${capturing
+        ? html`<div class="capture-live" data-capture-live data-status-url="/api/cases/${c.id}" role="status">
+            <span class="pulse" aria-hidden="true"></span>
+            <span>Recording the public cancellation path in a fresh browser profile. This page updates when the walkthrough finishes.</span>
+          </div>`
+        : ''}
 
-    <div class="case-layout">
-      <div class="case-main">
-        <section class="section section-first" aria-labelledby="summary-title">
-          <div class="section-head">
-            <h2 class="section-title" id="summary-title">Summary</h2>
-          </div>
-          ${renderSummary(model, c, { canAct, recorded, capturing, failed })}
-        </section>
-
-        <section class="section" aria-labelledby="timeline-title">
-          <div class="section-head">
-            <div>
-              <h2 class="section-title" id="timeline-title">Timeline</h2>
-              <p class="section-note">Messages, ledger entries and the walkthrough in the order they occurred. All times are UTC.</p>
+      <div class="case-layout">
+        <div class="case-main">
+          <section class="section section-first" aria-labelledby="summary-title">
+            <div class="section-head">
+              <div>
+                <div class="eyebrow">At a glance</div>
+                <h2 class="section-title" id="summary-title">Summary</h2>
+              </div>
             </div>
-          </div>
-          ${renderTimeline(model)}
-        </section>
+            ${renderSummary(model, c, { canAct, recorded, capturing, failed })}
+          </section>
 
-        ${walkSection}
-        ${statementsSection || ''}
-        ${evidenceSection}
-        ${relatedSection || ''}
+          <section class="section" aria-labelledby="timeline-title">
+            <div class="section-head">
+              <div>
+                <div class="eyebrow">Chronology</div>
+                <h2 class="section-title" id="timeline-title">Timeline</h2>
+                <p class="section-note">Messages, ledger entries and the walkthrough in the order they occurred. All times are UTC.</p>
+              </div>
+            </div>
+            ${renderTimeline(model)}
+          </section>
 
-        <section class="section" aria-labelledby="limits-title">
-          <div class="section-head">
-            <h2 class="section-title" id="limits-title">Limits of this record</h2>
-          </div>
-          <ul class="limits-list">${LIMITS.map((item) => html`<li>${item}</li>`)}</ul>
-        </section>
+          ${walkSection}
+          ${statementsSection || ''}
+          ${evidenceSection}
+          ${relatedSection || ''}
 
-        <section class="section" aria-labelledby="next-title">
-          <div class="section-head">
-            <h2 class="section-title" id="next-title">What you can do next</h2>
-          </div>
-          <ul class="next-list">
-            ${nextSteps(model).map((step, index) => html`<li><span class="n">${String(index + 1).padStart(2, '0')}</span><span>${step}</span></li>`)}
-          </ul>
-        </section>
+          <section class="section" aria-labelledby="limits-title">
+            <div class="section-head">
+              <div>
+                <div class="eyebrow">Scope</div>
+                <h2 class="section-title" id="limits-title">Limits of this record</h2>
+              </div>
+            </div>
+            <ul class="limits-list">${LIMITS.map((item) => html`<li>${item}</li>`)}</ul>
+          </section>
+
+          <section class="section" aria-labelledby="next-title">
+            <div class="section-head">
+              <div>
+                <div class="eyebrow">Next</div>
+                <h2 class="section-title" id="next-title">What you can do next</h2>
+              </div>
+            </div>
+            <ul class="next-list">
+              ${nextSteps(model).map((step, index) => html`<li><span class="n">${String(index + 1).padStart(2, '0')}</span><span>${step}</span></li>`)}
+            </ul>
+          </section>
+        </div>
+
+        ${renderRecordCard(ctx, model, c, { canAct, recorded, capturing, failed })}
       </div>
-
-      ${renderRecordCard(ctx, model, c, { canAct, recorded, capturing, failed })}
     </div>
   `;
 
